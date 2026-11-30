@@ -40,12 +40,13 @@ static Node *seed_tree(void) {
     return &root;
 }
 
-static void show_tree(const Node *node, const char *prefix, bool root) {
+/* Number task nodes in the same preorder used by visit_tasks. */
+static void print_tree(const Node *node, const char *prefix, bool root, int *number) {
     bool last = node->next_sibling == NULL;
     if (!root)
         printf("%s%s", prefix, last ? "`-- " : "|-- ");
     if (node->is_task)
-        printf("[%c] %s\n", node->done ? 'x' : ' ', node->name);
+        printf("%d. [%c] %s\n", ++*number, node->done ? 'x' : ' ', node->name);
     else
         printf("%s/\n", node->name);
 
@@ -54,7 +55,12 @@ static void show_tree(const Node *node, const char *prefix, bool root) {
     snprintf(child_prefix, sizeof(child_prefix), "%s%s", prefix,
              root ? "" : last ? "    " : "|   ");
     for (const Node *child = node->first_child; child; child = child->next_sibling)
-        show_tree(child, child_prefix, false);
+        print_tree(child, child_prefix, false, number);
+}
+
+static void show_tree(const Node *root) {
+    int number = 0;
+    print_tree(root, "", true, &number);
 }
 
 /* Preorder traversal: list, count, or select only task nodes. */
@@ -118,7 +124,8 @@ static bool read_choice(const char *prompt, int maximum, int *choice) {
 
 int main(void) {
     Node *root = seed_tree();
-    puts("Checklist Persiapan Sidang Proyek");
+    puts("Checklist Persiapan Sidang Proyek\n");
+    show_tree(root);
     for (;;) {
         int choice;
         int total = 0;
@@ -135,7 +142,7 @@ int main(void) {
             visit_tasks(root, true, 0, &total, &done);
             break;
         case 2:
-            show_tree(root, "", true);
+            show_tree(root);
             break;
         case 3: {
             int number;
@@ -149,6 +156,8 @@ int main(void) {
                     task->done = !task->done;
                     printf("Status: %s %s.\n", task->name,
                            task->done ? "selesai" : "belum selesai");
+                    putchar('\n');
+                    show_tree(root);
                 }
             }
             break;
