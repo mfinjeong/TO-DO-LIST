@@ -3,173 +3,264 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
-typedef struct Node {
-    const char *name;
-    bool is_task;
-    bool done;
-    struct Node *first_child;
-    struct Node *next_sibling;
-} Node;
+#define PANJANG_NAMA 64
 
-/* Fixed seed: nodes live for the entire menu session. */
-static Node *seed_tree(void) {
-    static Node tasks[] = {
-        {.name = "Periksa_Laporan", .is_task = true},
-        {.name = "Siapkan_File_Final", .is_task = true},
-        {.name = "Susun_Slide", .is_task = true},
-        {.name = "Atur_Durasi", .is_task = true},
-        {.name = "Uji_Demo", .is_task = true},
-        {.name = "Siapkan_Data", .is_task = true},
-        {.name = "Latihan_Presentasi", .is_task = true},
-        {.name = "Siapkan_Jawaban", .is_task = true}
-    };
-    static Node categories[] = {
-        {.name = "Dokumen", .first_child = &tasks[0]},
-        {.name = "Presentasi", .first_child = &tasks[2]},
-        {.name = "Demo", .first_child = &tasks[4]},
-        {.name = "Latihan", .first_child = &tasks[6]}
-    };
-    static Node root = {.name = "Persiapan_Sidang", .first_child = categories};
-    size_t count = sizeof(categories) / sizeof(categories[0]);
-    for (size_t i = 0; i < count; ++i) {
-        tasks[2*i].next_sibling = &tasks[2*i+1];
-        if (i + 1 < count)
-            categories[i].next_sibling = &categories[i+1];
+typedef struct Simpul {
+    char nama[PANJANG_NAMA];
+    bool tugas;
+    bool selesai;
+    struct Simpul *anak;
+    struct Simpul *saudara;
+} Simpul;
+
+// Anak pertama membuka cabang. Saudara menunjuk simpul berikutnya di cabang itu.
+static bool tambah_anak(Simpul *induk, const char *nama, bool tugas) {
+    Simpul *baru = malloc(sizeof(*baru));
+    if (!baru) {
+        puts("Memori penuh. Data gagal ditambahkan.");
+        return false;
     }
-    return &root;
+
+    *baru = (Simpul){.tugas = tugas};
+    strcpy(baru->nama, nama);
+
+    Simpul **posisi = &induk->anak;
+    while (*posisi)
+        posisi = &(*posisi)->saudara;
+    *posisi = baru;
+    return true;
 }
 
-/* Number task nodes in the same preorder used by visit_tasks. */
-static void print_tree(const Node *node, const char *prefix, bool root, int *number) {
-    bool last = node->next_sibling == NULL;
-    if (!root)
-        printf("%s%s", prefix, last ? "`-- " : "|-- ");
-    if (node->is_task)
-        printf("%d. [%c] %s\n", ++*number, node->done ? 'x' : ' ', node->name);
-    else
-        printf("%s/\n", node->name);
-
-    /* Prefix needs four columns per level for this fixed seed. */
-    char child_prefix[16];
-    snprintf(child_prefix, sizeof(child_prefix), "%s%s", prefix,
-             root ? "" : last ? "    " : "|   ");
-    for (const Node *child = node->first_child; child; child = child->next_sibling)
-        print_tree(child, child_prefix, false, number);
-}
-
-static void show_tree(const Node *root) {
-    int number = 0;
-    print_tree(root, "", true, &number);
-}
-
-/* Preorder traversal: list, count, or select only task nodes. */
-static Node *visit_tasks(Node *node, bool list, int target, int *total, int *done) {
-    for (; node; node = node->next_sibling) {
-        if (node->is_task) {
-            ++*total;
-            if (node->done)
-                ++*done;
-            if (list)
-                printf("%d. [%c] %s\n", *total, node->done ? 'x' : ' ', node->name);
-            if (*total == target)
-                return node;
-        }
-        Node *found = visit_tasks(node->first_child, list, target, total, done);
-        if (found)
-            return found;
+static void bebaskan_cabang(Simpul *induk) {
+    while (induk->anak) {
+        Simpul *anak = induk->anak;
+        induk->anak = anak->saudara;
+        bebaskan_cabang(anak);
+        free(anak);
     }
-    return NULL;
 }
 
-/* Drain the whole line even when invalid; accept a final line without LF. */
-static bool read_choice(const char *prompt, int maximum, int *choice) {
+// Setiap kategori punya maksimal satu tingkat anak, yaitu tugas.
+static void tampilkan_cabang(const Simpul *simpul, const char *awalan,
+                            int nomor_kategori, int nomor_tugas) {
+    printf("%s%s ", awalan, simpul->saudara ? "├──" : "└──");
+    if (simpul->tugas) {
+        printf("%d.%d  [%c] %s\n", nomor_kategori, nomor_tugas,
+               simpul->selesai ? 'x' : ' ', simpul->nama);
+        return;
+    }
+
+    printf("%d  %s\n", nomor_kategori, simpul->nama);
+    const char *awalan_tugas = simpul->saudara ? "│   " : "    ";
+    int nomor = 1;
+    for (const Simpul *anak = simpul->anak; anak; anak = anak->saudara)
+        tampilkan_cabang(anak, awalan_tugas, nomor_kategori, nomor++);
+}
+
+static void tampilkan_pohon(const Simpul *akar) {
+    printf("\n%s\n", akar->nama);
+    int nomor = 1;
+    for (const Simpul *kategori = akar->anak; kategori; kategori = kategori->saudara)
+        tampilkan_cabang(kategori, "", nomor++, 0);
+}
+
+static void hitung_progres(const Simpul *simpul, int *total, int *selesai) {
+    if (simpul->tugas) {
+        (*total)++;
+        if (simpul->selesai)
+            (*selesai)++;
+    }
+    for (const Simpul *anak = simpul->anak; anak; anak = anak->saudara)
+        hitung_progres(anak, total, selesai);
+}
+
+static void tampilkan_progres(const Simpul *induk) {
+    int total = 0;
+    int selesai = 0;
+    hitung_progres(induk, &total, &selesai);
+    printf("\nProgres: %d dari %d tugas selesai.\n", selesai, total);
+}
+
+static bool baca_pilihan(const char *pesan, int maksimum, int *pilihan) {
     for (;;) {
-        char line[64];
-        size_t length = 0;
-        bool invalid = false;
+        char baris[64];
+        size_t panjang = 0;
+        bool salah = false;
         int ch;
-        fputs(prompt, stdout);
+        fputs(pesan, stdout);
         fflush(stdout);
         while ((ch = getchar()) != '\n' && ch != EOF) {
-            if (ch == '\0' || length == sizeof(line) - 1)
-                invalid = true;
+            if (ch == '\0' || panjang == sizeof(baris) - 1)
+                salah = true;
             else
-                line[length++] = (char)ch;
+                baris[panjang++] = (char)ch;
         }
-        if (ch == EOF && (ferror(stdin) || (length == 0 && !invalid)))
+        if (ch == EOF && (ferror(stdin) || (panjang == 0 && !salah)))
             return false;
-        line[length] = '\0';
-        if (!invalid) {
-            char *start = line;
-            while (isspace((unsigned char)*start))
-                ++start;
-            if (*start >= '0' && *start <= '9') {
-                char *end;
+        baris[panjang] = '\0';
+        if (!salah) {
+            char *awal = baris;
+            while (isspace((unsigned char)*awal))
+                ++awal;
+            if (*awal >= '0' && *awal <= '9') {
+                char *akhir;
                 errno = 0;
-                long value = strtol(start, &end, 10);
-                while (isspace((unsigned char)*end))
-                    ++end;
-                if (errno == 0 && *end == '\0' && value >= 0 && value <= maximum) {
-                    *choice = (int)value;
+                long angka = strtol(awal, &akhir, 10);
+                while (isspace((unsigned char)*akhir))
+                    ++akhir;
+                if (errno == 0 && *akhir == '\0' && angka >= 0 && angka <= maksimum) {
+                    *pilihan = (int)angka;
                     return true;
                 }
             }
         }
-        printf("Pilihan tidak valid. Masukkan angka 0-%d.\n", maximum);
+        printf("Pilihan tidak valid. Masukkan angka 0-%d.\n", maksimum);
         if (ch == EOF)
             return false;
     }
 }
 
-int main(void) {
-    Node *root = seed_tree();
-    puts("Checklist Persiapan Sidang Proyek\n");
-    show_tree(root);
-    for (;;) {
-        int choice;
-        int total = 0;
-        int done = 0;
-        puts("\n1. Daftar tugas\n"
-             "2. Lihat pohon kategori\n"
-             "3. Ubah status tugas\n"
-             "4. Lihat progres\n"
-             "0. Keluar");
-        if (!read_choice("Pilihan: ", 4, &choice) || choice == 0)
-            break;
-        switch (choice) {
-        case 1:
-            visit_tasks(root, true, 0, &total, &done);
-            break;
-        case 2:
-            show_tree(root);
-            break;
-        case 3: {
-            int number;
-            visit_tasks(root, true, 0, &total, &done);
-            if (!read_choice("Nomor tugas (0 = kembali): ", total, &number))
-                goto finish;
-            if (number != 0) {
-                total = done = 0;
-                Node *task = visit_tasks(root, false, number, &total, &done);
-                if (task) {
-                    task->done = !task->done;
-                    printf("Status: %s %s.\n", task->name,
-                           task->done ? "selesai" : "belum selesai");
-                    putchar('\n');
-                    show_tree(root);
-                }
-            }
-            break;
-        }
-        case 4:
-            visit_tasks(root, false, 0, &total, &done);
-            printf("Progres: %d dari %d tugas selesai (%.0f%%).\n",
-                   done, total, total ? 100.0 * done / total : 0.0);
-            break;
+static Simpul *pilih_anak(Simpul *induk, const char *pesan) {
+    int jumlah = 0;
+    for (const Simpul *anak = induk->anak; anak; anak = anak->saudara)
+        jumlah++;
+    if (jumlah == 0) {
+        printf("Belum ada tugas di %s.\n", induk->nama);
+        return NULL;
+    }
+
+    int nomor;
+    if (!baca_pilihan(pesan, jumlah, &nomor) || nomor == 0)
+        return NULL;
+
+    Simpul *anak = induk->anak;
+    for (int i = 1; i < nomor; i++)
+        anak = anak->saudara;
+    return anak;
+}
+
+static void masukkan_anak(Simpul *induk, bool tugas) {
+    const char *jenis = tugas ? "tugas" : "kategori";
+    char baris[PANJANG_NAMA + 1];
+
+    printf("Nama %s (kosongkan untuk batal): ", jenis);
+    fflush(stdout);
+    if (!fgets(baris, sizeof(baris), stdin))
+        return;
+
+    size_t akhir = strcspn(baris, "\n");
+    if (akhir == PANJANG_NAMA) {
+        int karakter;
+        while ((karakter = getchar()) != '\n' && karakter != EOF)
+            ;
+        printf("Nama maksimal %d karakter.\n", PANJANG_NAMA - 1);
+        return;
+    }
+
+    while (akhir > 0 && isspace((unsigned char)baris[akhir - 1]))
+        akhir--;
+    baris[akhir] = '\0';
+
+    const char *nama = baris;
+    while (isspace((unsigned char)*nama))
+        nama++;
+    if (!*nama)
+        return;
+
+    for (const Simpul *anak = induk->anak; anak; anak = anak->saudara) {
+        if (strcmp(anak->nama, nama) == 0) {
+            printf("Nama \"%s\" sudah ada di daftar ini.\n", nama);
+            return;
         }
     }
-finish:
+    if (tambah_anak(induk, nama, tugas))
+        printf("\"%s\" ditambahkan ke %s.\n", nama, induk->nama);
+}
+
+static void ubah_tugas(Simpul *kategori, bool hapus) {
+    printf("Kategori %s\n", kategori->nama);
+    Simpul *tugas = pilih_anak(
+        kategori, "Pilih angka setelah titik (0 = kembali): ");
+    if (!tugas)
+        return;
+
+    if (!hapus) {
+        tugas->selesai = !tugas->selesai;
+        printf("%s ditandai %s.\n", tugas->nama,
+               tugas->selesai ? "selesai" : "belum selesai");
+        return;
+    }
+
+    Simpul **posisi = &kategori->anak;
+    while (*posisi != tugas)
+        posisi = &(*posisi)->saudara;
+    *posisi = tugas->saudara;
+    printf("%s dihapus.\n", tugas->nama);
+    free(tugas);
+}
+
+static bool isi_contoh(Simpul *akar) {
+    const char *contoh[][2] = {
+        {"Dokumen", "Periksa laporan"},
+        {"Presentasi", "Susun slide"},
+        {"Demo", "Uji demo"}
+    };
+
+    for (size_t i = 0; i < sizeof(contoh) / sizeof(contoh[0]); i++) {
+        if (!tambah_anak(akar, contoh[i][0], false))
+            return false;
+    }
+
+    Simpul *kategori = akar->anak;
+    for (size_t i = 0; kategori; i++, kategori = kategori->saudara) {
+        if (!tambah_anak(kategori, contoh[i][1], true))
+            return false;
+    }
+    return true;
+}
+
+int main(void) {
+    Simpul akar = {.nama = "Persiapan sidang"};
+    if (!isi_contoh(&akar)) {
+        bebaskan_cabang(&akar);
+        return EXIT_FAILURE;
+    }
+
+    puts("Daftar Tugas Persiapan Sidang");
+    puts("[x] selesai, [ ] belum selesai");
+
+    while (!feof(stdin) && !ferror(stdin)) {
+        tampilkan_pohon(&akar);
+        tampilkan_progres(&akar);
+        puts("\n1. Tambah kategori\n"
+             "2. Tambah tugas\n"
+             "3. Centang atau batal centang\n"
+             "4. Hapus tugas\n"
+             "0. Keluar");
+
+        int pilihan;
+        if (!baca_pilihan("Pilih menu: ", 4, &pilihan) || pilihan == 0)
+            break;
+
+        putchar('\n');
+        if (pilihan == 1) {
+            masukkan_anak(&akar, false);
+            continue;
+        }
+
+        Simpul *kategori = pilih_anak(&akar, "Nomor kategori (0 = kembali): ");
+        if (!kategori)
+            continue;
+
+        if (pilihan == 2)
+            masukkan_anak(kategori, true);
+        else
+            ubah_tugas(kategori, pilihan == 4);
+    }
+
+    bebaskan_cabang(&akar);
     if (ferror(stdin)) {
         fputs("Gagal membaca input.\n", stderr);
         return EXIT_FAILURE;
