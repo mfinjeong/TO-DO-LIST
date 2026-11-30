@@ -203,9 +203,9 @@ static void ubah_tugas(Simpul *kategori, bool hapus) {
 
 static bool isi_contoh(Simpul *akar) {
     const char *contoh[][2] = {
-        {"Dokumen", "Periksa laporan"},
-        {"Presentasi", "Susun slide"},
-        {"Demo", "Uji demo"}
+        {"Pribadi", "Beli kebutuhan harian"},
+        {"Belajar", "Baca materi kuliah"},
+        {"Pekerjaan", "Balas email"}
     };
 
     for (size_t i = 0; i < sizeof(contoh) / sizeof(contoh[0]); i++) {
@@ -222,13 +222,13 @@ static bool isi_contoh(Simpul *akar) {
 }
 
 int main(void) {
-    Simpul akar = {.nama = "Persiapan sidang"};
+    Simpul akar = {.nama = "Daftar Tugas"};
     if (!isi_contoh(&akar)) {
         bebaskan_cabang(&akar);
         return EXIT_FAILURE;
     }
 
-    puts("Daftar Tugas Persiapan Sidang");
+    puts("TO DO LIST");
     puts("[x] selesai, [ ] belum selesai");
 
     while (!feof(stdin) && !ferror(stdin)) {
