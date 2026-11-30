@@ -300,7 +300,11 @@ int main(void) {
 
 #ifdef WEB_MODE
 #include <limits.h>
+#ifdef WASM_MODE
+#include <emscripten/emscripten.h>
+#else
 #include "web/server.h"
+#endif
 static void teks_json(FILE *out, const char *teks) {
     fputc('"', out);
     for (const unsigned char *p = (const unsigned char *)teks; *p; p++) {
@@ -386,9 +390,9 @@ static void api_daftar(FILE *out, void *data, char *perintah) {
     const char *pesan = "";
     if (perintah) {
         unsigned long versi, kategori, tugas;
-        char *posisi = perintah + 2;
-        if (!strchr("KTCH", *perintah) || perintah[1] != ' ' ||
-            !baca_angka(&posisi, ' ', &versi) ||
+        char *posisi = *perintah && perintah[1] ? perintah + 2 : perintah;
+        if (!*perintah || !strchr("KTCH", *perintah) || perintah[1] != ' ' ||
+            strpbrk(perintah, "\r\n") || !baca_angka(&posisi, ' ', &versi) ||
             !baca_angka(&posisi, ' ', &kategori) || kategori > INT_MAX ||
             !baca_angka(&posisi, '|', &tugas) || tugas > INT_MAX) {
             pesan = "Perintah tidak valid.";
@@ -403,6 +407,23 @@ static void api_daftar(FILE *out, void *data, char *perintah) {
     status_json(out, &daftar->akar, daftar->versi, pesan);
 }
 
+#ifdef WASM_MODE
+static DaftarWeb daftar_browser = {.akar.nama = "Daftar Tugas"};
+
+EMSCRIPTEN_KEEPALIVE
+int mulai_daftar(void) {
+    bebaskan_cabang(&daftar_browser.akar);
+    daftar_browser.versi = 0;
+    return isi_contoh(&daftar_browser.akar);
+}
+
+EMSCRIPTEN_KEEPALIVE
+void akses_daftar(char *perintah) {
+    api_daftar(stdout, &daftar_browser, perintah);
+    putchar('\n');
+    fflush(stdout);
+}
+#else
 int main(int argc, char **argv) {
     DaftarWeb daftar = {.akar.nama = "Daftar Tugas"};
     int hasil = EXIT_FAILURE;
@@ -411,4 +432,5 @@ int main(int argc, char **argv) {
     bebaskan_cabang(&daftar.akar);
     return hasil;
 }
+#endif
 #endif

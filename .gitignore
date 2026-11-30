@@ -4,3 +4,5 @@
 /daftar_web
 /daftar_web.exe
 *.o
+
+/dist/

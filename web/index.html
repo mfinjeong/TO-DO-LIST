@@ -24,6 +24,7 @@
       <progress id="progress" aria-labelledby="progress-title" value="0" max="100"></progress>
     </section>
     <p id="status" class="status" role="status"></p>
+    <p id="storage-status" class="status" role="status"></p>
     <div id="categories" class="categories"></div>
   </main>
 
@@ -31,7 +32,7 @@
     <form id="editor-form">
       <h2 id="editor-title">Tambah kategori</h2>
       <label for="name">Nama</label>
-      <input id="name" name="nama" required autofocus autocomplete="off">
+      <input id="name" name="nama" maxlength="1024" required autofocus autocomplete="off">
       <p id="editor-error" class="status" role="status"></p>
       <div class="dialog-actions">
         <button type="button" id="cancel">Batal</button>

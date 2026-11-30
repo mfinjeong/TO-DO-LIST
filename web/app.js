@@ -12,19 +12,28 @@ let state;
 let editing;
 let opener;
 let busy = false;
+const browserMode = document.querySelector('meta[name="todo-runtime"]');
+const browserApi = browserMode ? import("./browser-api.mjs").then(
+  ({ createBrowserApi }) => createBrowserApi(document.querySelector("#storage-status"))
+) : null;
 
 async function request(action) {
-  const options = action && {
-    method: "POST",
-    headers: { "Content-Type": "application/x-todo" },
-    body: `${action.aksi} ${action.versi} ${action.kategori ?? 0} ${action.tugas ?? 0}|${action.nama ?? ""}`,
-  };
-  const response = await fetch("/api/daftar", options);
-  const data = await response.json();
-  if (response.ok) {
-    state = data;
-    render();
+  const command = action &&
+    `${action.aksi} ${action.versi} ${action.kategori ?? 0} ${action.tugas ?? 0}|${action.nama ?? ""}`;
+  let data;
+  if (browserApi) {
+    data = (await browserApi)(command);
+  } else {
+    const response = await fetch("/api/daftar", action && {
+      method: "POST",
+      headers: { "Content-Type": "application/x-todo" },
+      body: command,
+    });
+    data = await response.json();
+    if (!response.ok) return data.pesan;
   }
+  state = data;
+  render();
   return data.pesan;
 }
 
@@ -54,7 +63,9 @@ async function change(action, errorTarget, afterSuccess) {
       afterSuccess?.();
     }
   } catch {
-    errorTarget.textContent = "Server tidak dapat dihubungi. Coba lagi.";
+    errorTarget.textContent = browserMode
+      ? "Daftar tugas gagal diperbarui. Coba lagi."
+      : "Server tidak dapat dihubungi. Coba lagi.";
     if (!editor.open && state) render();
   } finally {
     busy = false;
@@ -136,5 +147,5 @@ request().then((message) => {
   if (message) throw new Error(message);
 }).catch(() => {
   document.querySelector("#count").textContent = "Daftar belum tersedia.";
-  status.textContent = "Server tidak dapat dihubungi. Muat ulang halaman untuk mencoba lagi.";
+  status.textContent = browserMode ? "Modul C gagal dimuat. Muat ulang halaman." : "Server tidak dapat dihubungi. Muat ulang halaman untuk mencoba lagi.";
 });
