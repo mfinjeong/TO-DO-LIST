@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Daftar Tugas</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header class="top">
+      <h1>Daftar Tugas</h1>
+      <button class="primary" id="add-category" disabled>＋ Tambah kategori</button>
+    </header>
+    <section class="summary" aria-labelledby="progress-title">
+      <div class="summary-top">
+        <div>
+          <h2 id="progress-title">Progres keseluruhan</h2>
+          <p id="count">Memuat daftar tugas…</p>
+        </div>
+        <strong id="percentage">0%</strong>
+      </div>
+      <progress id="progress" aria-labelledby="progress-title" value="0" max="100"></progress>
+    </section>
+    <p id="status" class="status" role="status"></p>
+    <div id="categories" class="categories"></div>
+  </main>
+
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="editor-form">
+      <h2 id="editor-title">Tambah kategori</h2>
+      <label for="name">Nama</label>
+      <input id="name" name="nama" required autofocus autocomplete="off">
+      <p id="editor-error" class="status" role="status"></p>
+      <div class="dialog-actions">
+        <button type="button" id="cancel">Batal</button>
+        <button type="submit" class="primary">Tambah</button>
+      </div>
+    </form>
+  </dialog>
+
+  <template id="category-template">
+    <section class="category">
+      <header class="category-header">
+        <div><h2></h2><p class="category-count"></p></div>
+        <button class="add-task">＋ Tambah tugas</button>
+      </header>
+      <ul class="tasks"></ul>
+      <p class="empty" hidden>Belum ada tugas.</p>
+    </section>
+  </template>
+  <template id="task-template">
+    <li class="task">
+      <label><input type="checkbox"><span></span></label>
+      <button class="remove">Hapus</button>
+    </li>
+  </template>
+</body>
+</html>

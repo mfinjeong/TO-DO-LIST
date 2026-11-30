@@ -2,6 +2,19 @@
 
 Program terminal berbasis C untuk mengelola daftar tugas. Tugas dikelompokkan dalam kategori dan ditampilkan sebagai pohon bernomor. Progres menunjukkan jumlah tugas yang sudah selesai.
 
+## Buka versi web
+
+Di Linux, macOS, atau WSL, siapkan GCC lalu jalankan dari folder proyek.
+
+```sh
+gcc -std=c11 -Wall -Wextra -DWEB_MODE to_do_list.c web/server.c -o daftar_web
+./daftar_web
+```
+
+Buka [Daftar Tugas](http://127.0.0.1:8000) di browser. Jika port 8000 sedang dipakai, jalankan `./daftar_web 8080` dan buka alamat yang tercetak di terminal.
+
+Server HTTP, penyimpanan pohon kategori dan tugas, validasi nama, serta perhitungan progres berjalan di C. Semua tab berbagi daftar selama server berjalan. Memuat ulang halaman mempertahankan daftar, sedangkan memulai ulang server mengembalikannya ke data contoh.
+
 ## Kompilasi dan jalankan
 
 Siapkan GCC yang mendukung C11. Buka terminal di folder yang berisi `to_do_list.c`.
